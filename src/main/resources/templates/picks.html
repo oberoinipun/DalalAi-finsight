@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>AI Conviction Picks · DalalAI</title>
+    <style>
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:#f1f5f9; color:#0f172a; }
+        header { background:linear-gradient(110deg,#0f172a,#1e3a8a); color:#fff; padding:16px 32px; display:flex; align-items:center; justify-content:space-between; }
+        header a { color:#cbd5e1; text-decoration:none; font-size:13px; margin-right:16px; } header a:hover { color:#fff; }
+        header h1 { font-size:18px; margin:0; display:inline; }
+        .btn { background:#2563eb; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:600; cursor:pointer; font-size:13px; }
+        .wrap { padding:22px 32px; max-width:1150px; margin:0 auto; }
+        .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:16px; }
+        .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
+        .top { display:flex; justify-content:space-between; align-items:flex-start; }
+        .sym { font-size:17px; font-weight:800; } .name { color:#64748b; font-size:11px; } .sector { font-size:10px; color:#4338ca; background:#eef2ff; padding:1px 7px; border-radius:8px; }
+        .rating { font-size:13px; font-weight:800; padding:5px 12px; border-radius:20px; }
+        .rating.buy { background:#dcfce7; color:#166534; } .rating.hold { background:#fef9c3; color:#854d0e; } .rating.sell { background:#fee2e2; color:#991b1b; }
+        .prices { margin:12px 0 6px; font-size:14px; } .prices .arrow { color:#94a3b8; margin:0 6px; }
+        .target { font-weight:700; } .up { color:#059669; font-weight:700; } .down { color:#dc2626; font-weight:700; }
+        .conf { margin:8px 0; } .conf .bar { height:8px; background:#f1f5f9; border-radius:6px; overflow:hidden; }
+        .conf .bar span { display:block; height:100%; background:linear-gradient(90deg,#2563eb,#10b981); }
+        .conf .lbl { font-size:11px; color:#64748b; margin-bottom:3px; }
+        .rationale { font-size:13px; color:#334155; margin:10px 0; line-height:1.45; }
+        .metrics { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+        .metric { font-size:11px; background:#f8fafc; border:1px solid #eef2f7; border-radius:6px; padding:3px 8px; color:#475569; }
+        .vchip { font-weight:800; border:none; }
+        .vchip.buy { background:#dcfce7; color:#166534; } .vchip.accumulate { background:#d1fae5; color:#15803d; }
+        .vchip.hold { background:#fef9c3; color:#854d0e; } .vchip.avoid { background:#fee2e2; color:#991b1b; } .vchip.neu { background:#eef2ff; color:#4338ca; }
+        .empty { color:#94a3b8; font-style:italic; }
+        .sub { color:#cbd5e1; font-size:12px; }
+        .disclaimer { margin-top:20px; padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; color:#64748b; font-size:11.5px; line-height:1.5; }
+    </style>
+</head>
+<body>
+<header>
+    <div><a href="/">← Dashboard</a><h1>AI Conviction Picks</h1>
+        <span class="sub" th:if="${!picks.isEmpty()}" th:text="' · ranked Buy → Sell by confidence'"></span></div>
+    <button class="btn" id="genBtn" onclick="generate()">↻ Regenerate Picks</button>
+</header>
+<div class="wrap">
+    <div th:if="${picks.isEmpty()}" class="card empty">
+        No picks yet. Click <strong>Regenerate Picks</strong> — the engine analyses each watchlist stock's
+        technicals, fundamentals and sentiment and issues a Buy/Hold/Sell call. (Needs price history; seeded on startup.)
+    </div>
+
+    <div class="grid" th:unless="${picks.isEmpty()}">
+        <div class="card" th:each="p : ${picks}">
+            <div class="top">
+                <div>
+                    <span class="sym" th:text="${p.symbol}">RELIANCE</span>
+                    <span class="sector" th:text="${p.sector}">Energy</span>
+                    <div class="name" th:text="${p.name}">Reliance Industries</div>
+                </div>
+                <span class="rating" th:classappend="${p.rating.toLowerCase()}" th:text="${p.rating}">BUY</span>
+            </div>
+
+            <div class="prices">
+                ₹<span th:text="${#numbers.formatDecimal(p.currentPrice,1,2)}">2950</span>
+                <span class="arrow">→</span>
+                <span class="target">₹<span th:text="${#numbers.formatDecimal(p.targetPrice,1,2)}">3200</span></span>
+                <span th:classappend="${p.upsidePct >= 0} ? 'up' : 'down'"
+                      th:text="'(' + ${#numbers.formatDecimal(p.upsidePct,1,1)} + '%)'">(+8%)</span>
+            </div>
+
+            <div class="conf">
+                <div class="lbl">Confidence · <span th:text="${p.confidence}">75</span>%</div>
+                <div class="bar"><span th:style="'width:' + ${p.confidence} + '%'"></span></div>
+            </div>
+
+            <div class="rationale" th:text="${p.rationale}">Rationale…</div>
+
+            <div class="metrics">
+                <span class="metric vchip" th:if="${verdicts != null and verdicts.get(p.symbol) != null}"
+                      th:classappend="${verdicts.get(p.symbol).verdictClass()}"
+                      th:text="'DalalAI: ' + ${verdicts.get(p.symbol).verdict}">DalalAI: BUY</span>
+                <span class="metric" th:text="'RSI ' + ${#numbers.formatDecimal(p.rsi,1,0)}">RSI 55</span>
+                <span class="metric" th:text="${p.trend}">Uptrend</span>
+                <span class="metric" th:text="'Mom ' + ${#numbers.formatDecimal(p.momentumPct,1,1)} + '%'">Mom 4%</span>
+                <span class="metric" th:text="'P/E ' + ${#numbers.formatDecimal(p.peRatio,1,1)}">P/E 24</span>
+                <span class="metric" th:text="'ROE ' + ${#numbers.formatDecimal(p.roePct,1,0)} + '%'">ROE 18%</span>
+                <span class="metric" th:text="${p.sentiment}">NEUTRAL</span>
+                <span class="metric" th:text="${p.mock} ? 'heuristic' : ('AI · ' + p.model)">AI</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="disclaimer">DISCLAIMER: DalalAI is a research and educational tool. These AI-generated conviction
+        calls are NOT investment advice and not a recommendation to buy or sell any security. Fundamentals shown are
+        illustrative. Investments are subject to market risk; consult a SEBI-registered investment adviser before investing.</div>
+</div>
+<script>
+    function generate() {
+        const b = document.getElementById('genBtn');
+        b.disabled = true; b.textContent = '⏳ Analysing…';
+        fetch('/api/picks/generate', { method:'POST' })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(() => window.location.reload())
+            .catch(() => { b.disabled = false; b.textContent = '↻ Regenerate Picks'; alert('Generation failed'); });
+    }
+</script>
+</body>
+</html>

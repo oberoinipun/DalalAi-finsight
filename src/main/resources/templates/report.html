@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="${report.title}">DalalAI Report</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; font-size: 12px; }
+        .page { padding: 28px 32px; }
+        .header { border-bottom: 3px solid #2563eb; padding-bottom: 14px; margin-bottom: 20px; }
+        .brand { color: #2563eb; font-size: 13px; font-weight: bold; letter-spacing: 2px; }
+        h1 { font-size: 24px; margin: 6px 0 4px 0; }
+        .sub { color: #64748b; font-size: 12px; }
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 10px;
+                 font-weight: bold; background: #eff6ff; color: #2563eb; }
+        table { width: 100%; border-collapse: collapse; }
+        .kpis td { width: 25%; padding: 6px; }
+        .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; text-align: center; }
+        .kpi .num { font-size: 26px; font-weight: bold; color: #0f172a; }
+        .kpi .lbl { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+        h2 { font-size: 15px; margin: 26px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+        .chart { text-align: center; margin: 10px 0; }
+        .chart img { max-width: 100%; }
+        .data th { background: #1e293b; color: #fff; text-align: left; padding: 8px; font-size: 11px; }
+        .data td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; vertical-align: top; }
+        .data tr:nth-child(even) td { background: #f8fafc; }
+        .pos { color: #059669; font-weight: bold; }
+        .neg { color: #dc2626; font-weight: bold; }
+        .pill { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 10px; font-weight: bold; }
+        .pill.low { background: #dcfce7; color: #166534; }
+        .pill.medium { background: #fef9c3; color: #854d0e; }
+        .pill.high { background: #ffedd5; color: #9a3412; }
+        .pill.critical { background: #fee2e2; color: #991b1b; }
+        .signals { color: #475569; font-size: 10px; margin: 3px 0 0 0; padding-left: 14px; }
+        .alert-row td { padding: 8px; border-bottom: 1px solid #fde68a; font-size: 11px; }
+        .alert-table th { background: #b45309; color: #fff; padding: 8px; text-align: left; font-size: 11px; }
+        .footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 10px; text-align: center; }
+        .empty { color: #94a3b8; font-style: italic; padding: 8px 0; }
+    </style>
+</head>
+<body>
+<div class="page">
+    <div class="header">
+        <div class="brand">DALALAI · AUTONOMOUS FINANCIAL INTELLIGENCE</div>
+        <h1 th:text="${report.title}">DalalAI Daily Risk Brief</h1>
+        <div class="sub">
+            <span th:text="${report.periodLabel}">Daily Brief</span> ·
+            Generated <span th:text="${report.generatedAt}">date</span> ·
+            <span class="badge" th:text="${report.analysisMode}">Claude AI</span>
+        </div>
+    </div>
+
+    <table class="kpis">
+        <tr>
+            <td><div class="kpi"><div class="num" th:text="${report.companyCount}">10</div><div class="lbl">Companies</div></div></td>
+            <td><div class="kpi"><div class="num" th:text="${report.alertCount}">3</div><div class="lbl">Alerts</div></div></td>
+            <td><div class="kpi"><div class="num" th:text="${report.averageRiskScore}">42</div><div class="lbl">Avg Risk</div></div></td>
+            <td><div class="kpi"><div class="num" th:text="${report.topRiskSymbol}">TSLA</div><div class="lbl" th:text="'Top Risk · ' + ${report.topRiskScore}">Top Risk</div></div></td>
+        </tr>
+    </table>
+
+    <h2>Risk Overview</h2>
+    <div class="chart" th:if="${report.riskChart != null}">
+        <img th:src="${report.riskChart}" alt="Risk score chart"/>
+    </div>
+
+    <h2>Alerts Triggered</h2>
+    <div th:if="${report.alerts.isEmpty()}" class="empty">No threshold breaches in this run.</div>
+    <table class="alert-table" th:unless="${report.alerts.isEmpty()}">
+        <tr><th>Symbol</th><th>Type</th><th>Severity</th><th>Detail</th></tr>
+        <tr class="alert-row" th:each="a : ${report.alerts}">
+            <td th:text="${a.symbol}">TSLA</td>
+            <td th:text="${a.type}">PRICE_MOVE</td>
+            <td><span class="pill" th:classappend="${a.severityClass()}" th:text="${a.severity}">HIGH</span></td>
+            <td th:text="${a.message}">message</td>
+        </tr>
+    </table>
+
+    <h2>Company Detail</h2>
+    <table class="data">
+        <tr>
+            <th>Symbol</th><th>Company</th><th>Price</th><th>Chg %</th><th>Vol</th>
+            <th>Risk</th><th>Sentiment</th><th>Analyst View</th>
+        </tr>
+        <tr th:each="r : ${report.rows}">
+            <td><strong th:text="${r.symbol}">AAPL</strong></td>
+            <td th:text="${r.name}">Apple Inc.</td>
+            <td th:text="${report.currency + #numbers.formatDecimal(r.price, 1, 2)}">₹195.00</td>
+            <td><span th:classappend="${r.changeClass()}" th:text="${#numbers.formatDecimal(r.changePercent, 1, 2) + '%'}">1.2%</span></td>
+            <td th:text="${#numbers.formatDecimal(r.volumeMultiple, 1, 1) + 'x'}">1.0x</td>
+            <td>
+                <span class="pill" th:classappend="${r.riskClass()}" th:text="${r.riskScore + ' ' + r.riskLevel}">20 LOW</span>
+            </td>
+            <td th:text="${r.sentiment}">NEUTRAL</td>
+            <td>
+                <span th:text="${r.recommendation}">Monitor</span>
+                <ul class="signals">
+                    <li th:each="sig : ${r.signals}" th:text="${sig}">signal</li>
+                </ul>
+            </td>
+        </tr>
+    </table>
+
+    <h2>Daily Movement</h2>
+    <div class="chart" th:if="${report.changeChart != null}">
+        <img th:src="${report.changeChart}" alt="Price change chart"/>
+    </div>
+
+    <div class="footer">
+        DalalAI · Generated autonomously by the multi-agent pipeline · DalalAI
+    </div>
+</div>
+</body>
+</html>

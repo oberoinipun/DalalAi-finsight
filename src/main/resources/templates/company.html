@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title th:text="${c.symbol} + ' · DalalAI'">Company · DalalAI</title>
+    <style>
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:#f1f5f9; color:#0f172a; }
+        header { background:linear-gradient(110deg,#0f172a,#1e3a8a); color:#fff; padding:16px 32px;
+                 display:flex; align-items:center; justify-content:space-between; }
+        header a { color:#cbd5e1; text-decoration:none; font-size:13px; } header a:hover { color:#fff; }
+        .hsym { font-size:20px; font-weight:800; } .hname { color:#94a3b8; font-size:13px; }
+        .chip { background:rgba(255,255,255,.12); padding:6px 12px; border-radius:20px; font-size:12px; }
+        .wrap { padding:22px 32px; max-width:1150px; margin:0 auto; }
+        .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
+        .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:16px; }
+        .kpi .num { font-size:24px; font-weight:800; } .kpi .lbl { color:#64748b; font-size:11px; text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
+        .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+        h2 { font-size:15px; margin:0 0 12px 0; } .section-gap { margin-top:16px; }
+        .pat { border:1px solid #e2e8f0; border-left:4px solid #94a3b8; border-radius:8px; padding:10px 14px; margin:8px 0; }
+        .pat.bullish { border-left-color:#10b981; } .pat.bearish { border-left-color:#ef4444; } .pat.neutral { border-left-color:#94a3b8; }
+        .pat-h { display:flex; align-items:center; gap:10px; }
+        .pat-name { font-weight:700; font-size:14px; }
+        .pat-bias { font-size:10px; font-weight:800; padding:2px 9px; border-radius:8px; letter-spacing:.5px; }
+        .pat.bullish .pat-bias { background:#dcfce7; color:#166534; }
+        .pat.bearish .pat-bias { background:#fee2e2; color:#991b1b; }
+        .pat.neutral .pat-bias { background:#f1f5f9; color:#64748b; }
+        .pat-date { color:#94a3b8; font-size:11px; margin-left:auto; }
+        .pat-x { font-size:13px; color:#334155; margin-top:5px; line-height:1.45; }
+        .locked { display:flex; align-items:center; gap:18px; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; border:none; }
+        .locked .lock-ic { font-size:36px; } .locked h2 { color:#fff; } .locked p { color:#cbd5e1; font-size:13px; }
+        .cta-link { background:#10b981; color:#fff; padding:10px 18px; border-radius:8px; font-weight:700; font-size:13px; text-decoration:none; display:inline-block; }
+        .cta-link:hover { filter:brightness(1.07); }
+        /* DalalAI verdict panel */
+        .verdict { border:none; background:linear-gradient(135deg,#0f172a,#1e3a8a); color:#fff; }
+        .verdict-head { display:flex; align-items:flex-start; justify-content:space-between; }
+        .v-label { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:#94a3b8; }
+        .v-badge { display:inline-block; margin-top:7px; font-size:22px; font-weight:800; padding:6px 20px; border-radius:10px; color:#fff; }
+        .v-badge.buy { background:#10b981; } .v-badge.accumulate { background:#22c55e; }
+        .v-badge.hold { background:#f59e0b; } .v-badge.avoid { background:#ef4444; }
+        .v-conf { text-align:center; } .v-conf-num { font-size:26px; font-weight:800; } .v-conf-lbl { font-size:10px; color:#94a3b8; text-transform:uppercase; letter-spacing:1px; }
+        .v-take { margin:14px 0 12px; color:#e2e8f0; font-size:14px; line-height:1.5; }
+        .factors { display:grid; gap:7px; }
+        .factor { display:flex; align-items:baseline; gap:10px; background:rgba(255,255,255,.06); border-radius:8px; padding:8px 12px; font-size:13px; }
+        .factor .f-ic { font-weight:800; } .factor.pos .f-ic { color:#34d399; } .factor.neg .f-ic { color:#f87171; } .factor.neu .f-ic { color:#94a3b8; }
+        .factor .f-label { font-weight:700; min-width:118px; color:#fff; } .factor .f-detail { color:#cbd5e1; }
+        .inst { margin-top:14px; font-size:13px; color:#e2e8f0; }
+        .inst .inst-lbl { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#94a3b8; margin-right:8px; }
+        .inst .pos { color:#34d399; font-weight:600; } .inst .neg { color:#f87171; font-weight:600; }
+        .bulk { margin-top:14px; } .bulk .inst-lbl { display:block; margin-bottom:6px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#94a3b8; }
+        .bulk .sim { font-size:9px; background:rgba(255,255,255,.15); padding:1px 6px; border-radius:6px; margin-left:6px; letter-spacing:0; text-transform:none; }
+        .bulk-t { width:100%; border-collapse:collapse; font-size:12.5px; }
+        .bulk-t td { padding:5px 8px; border-bottom:1px solid rgba(255,255,255,.1); color:#e2e8f0; }
+        .bulk-t td.pos { color:#34d399; font-weight:700; } .bulk-t td.neg { color:#f87171; font-weight:700; }
+        .pos { color:#059669; font-weight:700; } .neg { color:#dc2626; font-weight:700; }
+        .pill { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+        .pill.low { background:#dcfce7; color:#166534; } .pill.medium { background:#fef9c3; color:#854d0e; }
+        .pill.high { background:#ffedd5; color:#9a3412; } .pill.critical { background:#fee2e2; color:#991b1b; }
+        table { width:100%; border-collapse:collapse; } th { text-align:left; font-size:11px; text-transform:uppercase;
+                letter-spacing:1px; color:#64748b; padding:7px; border-bottom:2px solid #e2e8f0; }
+        td { padding:8px 7px; border-bottom:1px solid #e2e8f0; font-size:12.5px; }
+        .muted { color:#64748b; } .empty { color:#94a3b8; font-style:italic; font-size:13px; }
+        .chart img { max-width:100%; } .signals { margin:6px 0 0 0; padding-left:18px; color:#475569; font-size:13px; }
+        .summary { font-size:14px; line-height:1.5; }
+        .badge { display:inline-block; padding:3px 10px; border-radius:10px; font-size:10px; font-weight:bold; background:#eff6ff; color:#2563eb; }
+        .stat-group { margin-bottom:14px; }
+        .sg-title { font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:#64748b; margin:0 0 8px 0; }
+        .illus-tag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:8px; font-size:9px; font-weight:600; letter-spacing:.02em; text-transform:none; background:#fef3c7; color:#92400e; vertical-align:middle; }
+        .real-tag { display:inline-block; margin-left:6px; padding:1px 7px; border-radius:8px; font-size:9px; font-weight:600; letter-spacing:.02em; text-transform:none; background:#dcfce7; color:#166534; vertical-align:middle; }
+        .stat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:8px; }
+        .stat { display:flex; flex-direction:column; gap:2px; padding:8px 10px; background:#f8fafc; border:1px solid #eef2f7; border-radius:8px; }
+        .stat .k { font-size:11px; color:#64748b; }
+        .stat .v { font-size:14px; font-weight:600; color:#0f172a; }
+        .stat .v.pos { color:#059669; } .stat .v.neg { color:#dc2626; }
+        .illus { font-size:11px; color:#94a3b8; margin:10px 0 0 0; line-height:1.4; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <a href="/">← Dashboard</a>
+        <div class="hsym" th:text="${c.symbol}">RELIANCE</div>
+        <div class="hname" th:text="${c.name}">Reliance Industries Ltd.</div>
+    </div>
+    <span class="chip" th:text="${c.region}">NSE · India</span>
+</header>
+
+<div class="wrap">
+    <div th:if="${!c.hasData}" class="card empty">
+        No data yet for <span th:text="${c.symbol}">SYM</span>. Run the pipeline from the dashboard first.
+    </div>
+
+    <div th:if="${c.hasData}">
+        <div class="kpis">
+            <div class="card kpi">
+                <div class="num" th:text="${c.latest != null} ? ${c.currency + #numbers.formatDecimal(c.latest.currentPrice,1,2)} : '—'">₹2950</div>
+                <div class="lbl">Last Price</div>
+            </div>
+            <div class="card kpi">
+                <div class="num" th:if="${c.latest != null}" th:classappend="${c.latest.changePercent >= 0} ? 'pos' : 'neg'"
+                     th:text="${#numbers.formatDecimal(c.latest.changePercent,1,2)} + '%'">+1.2%</div>
+                <div class="lbl">Daily Change</div>
+            </div>
+            <div class="card kpi">
+                <div class="num" th:text="${c.latest != null} ? ${#numbers.formatDecimal(c.latest.volumeMultiple,1,1)} + 'x' : '—'">1.2x</div>
+                <div class="lbl">Volume vs Avg</div>
+            </div>
+            <div class="card kpi">
+                <div class="num">
+                    <span th:if="${c.analysis != null}" class="pill" th:classappend="${c.analysis.riskLevel.name().toLowerCase()}"
+                          th:text="${c.analysis.riskScore} + ' ' + ${c.analysis.riskLevel}">63 HIGH</span>
+                    <span th:unless="${c.analysis != null}">—</span>
+                </div>
+                <div class="lbl">AI Risk</div>
+            </div>
+        </div>
+
+        <!-- Key Statistics (public — standard data) -->
+        <div class="card section-gap stats" th:if="${stats != null and stats.hasData}">
+            <h2>Key Statistics</h2>
+
+            <div class="stat-group">
+                <div class="sg-title">Price &amp; Range</div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">Last Price</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.lastPrice,1,2)}">₹1296</span></div>
+                    <div class="stat"><span class="k">Open</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.open,1,2)}">₹1290</span></div>
+                    <div class="stat"><span class="k">Prev Close</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.prevClose,1,2)}">₹1280</span></div>
+                    <div class="stat"><span class="k">Day Range</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.dayLow,1,2) + ' – ' + c.currency + #numbers.formatDecimal(stats.dayHigh,1,2)}">₹1280–1300</span></div>
+                    <div class="stat"><span class="k">52-Week Range</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.week52Low,1,2) + ' – ' + c.currency + #numbers.formatDecimal(stats.week52High,1,2)}">₹900–1500</span></div>
+                </div>
+            </div>
+
+            <div class="stat-group">
+                <div class="sg-title">Volume &amp; Value</div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">Volume</span><span class="v" th:text="${#numbers.formatInteger(stats.volume,1,'COMMA')}">1,20,000</span></div>
+                    <div class="stat"><span class="k">Avg Volume (30d)</span><span class="v" th:text="${#numbers.formatInteger(stats.avgVolume,1,'COMMA')}">2,00,000</span></div>
+                    <div class="stat"><span class="k">Volume vs Avg</span><span class="v" th:text="${#numbers.formatDecimal(stats.volumeMultiple,1,1) + 'x'}">0.6x</span></div>
+                    <div class="stat"><span class="k">Traded Value</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.tradedValueCr,1,1) + ' cr'}">₹155 cr</span></div>
+                </div>
+            </div>
+
+            <div class="stat-group">
+                <div class="sg-title">Moving Averages &amp; Momentum</div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">20-Day MA</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.sma20,1,2)}">₹1290</span></div>
+                    <div class="stat"><span class="k">50-Day MA</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.sma50,1,2)}">₹1270</span></div>
+                    <div class="stat"><span class="k">200-Day MA</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.sma200,1,2)}">₹1200</span></div>
+                    <div class="stat"><span class="k">RSI (14)</span><span class="v" th:text="${#numbers.formatDecimal(stats.rsi14,1,0)}">55</span></div>
+                    <div class="stat"><span class="k">MACD Hist</span><span class="v" th:text="${#numbers.formatDecimal(stats.macdHistogram,1,2)}">0.40</span></div>
+                    <div class="stat"><span class="k">20-Day Momentum</span><span class="v" th:text="${#numbers.formatDecimal(stats.momentum20Pct,1,1) + '%'}">+4%</span></div>
+                    <div class="stat"><span class="k">Trend</span><span class="v" th:text="${stats.trend}">Uptrend</span></div>
+                </div>
+            </div>
+
+            <div class="stat-group">
+                <div class="sg-title">Valuation
+                    <span class="real-tag" th:if="${stats.fundamentalsReal}">live · Yahoo</span>
+                    <span class="illus-tag" th:unless="${stats.fundamentalsReal}">illustrative</span>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">P/E Ratio (TTM)</span><span class="v" th:text="${stats.peRatio > 0 ? #numbers.formatDecimal(stats.peRatio,1,2) : '—'}">24.5</span></div>
+                    <div class="stat" th:if="${stats.forwardPe > 0}"><span class="k">Forward P/E</span><span class="v" th:text="${#numbers.formatDecimal(stats.forwardPe,1,2)}">18.0</span></div>
+                    <div class="stat"><span class="k">P/B Ratio</span><span class="v" th:text="${stats.pbRatio > 0 ? #numbers.formatDecimal(stats.pbRatio,1,2) : '—'}">3.2</span></div>
+                    <div class="stat"><span class="k">EPS (TTM)</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.eps,1,2)}">₹52</span></div>
+                    <div class="stat"><span class="k">Book Value</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.bookValue,1,2)}">₹405</span></div>
+                    <div class="stat"><span class="k">Dividend Yield</span><span class="v" th:text="${#numbers.formatDecimal(stats.dividendYieldPct,1,2) + '%'}">0.8%</span></div>
+                    <div class="stat"><span class="k">Market Cap</span><span class="v" th:text="${c.currency + #numbers.formatInteger(stats.marketCapCr,1,'COMMA') + ' cr'}">₹7,77,000 cr</span></div>
+                </div>
+            </div>
+
+            <div class="stat-group">
+                <div class="sg-title">Quality &amp; Returns
+                    <span class="real-tag" th:if="${stats.fundamentalsReal}">live · Yahoo</span>
+                    <span class="illus-tag" th:unless="${stats.fundamentalsReal}">illustrative</span>
+                </div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">ROE</span><span class="v" th:text="${#numbers.formatDecimal(stats.roePct,1,1) + '%'}">16%</span></div>
+                    <div class="stat"><span class="k">Revenue Growth (YoY)</span><span class="v" th:text="${#numbers.formatDecimal(stats.revenueGrowthPct,1,1) + '%'}">12%</span></div>
+                    <div class="stat" th:if="${stats.profitMarginPct != 0}"><span class="k">Profit Margin</span><span class="v" th:text="${#numbers.formatDecimal(stats.profitMarginPct,1,1) + '%'}">7.6%</span></div>
+                    <div class="stat"><span class="k">Debt / Equity</span><span class="v" th:text="${#numbers.formatDecimal(stats.debtToEquity,1,2)}">0.45</span></div>
+                </div>
+            </div>
+
+            <div class="stat-group">
+                <div class="sg-title">Sector, Order Book &amp; Delivery <span class="illus-tag">illustrative</span></div>
+                <div class="stat-grid">
+                    <div class="stat"><span class="k">Sector P/E (avg)</span><span class="v" th:text="${#numbers.formatDecimal(stats.sectorPe,1,2)}">27.0</span></div>
+                    <div class="stat"><span class="k">Face Value</span><span class="v" th:text="${c.currency + #numbers.formatDecimal(stats.faceValue,1,0)}">₹2</span></div>
+                    <div class="stat"><span class="k">Delivery %</span><span class="v" th:text="${#numbers.formatDecimal(stats.deliveryPct,1,1) + '%'}">62%</span></div>
+                    <div class="stat"><span class="k">Best Bid</span><span class="v pos" th:text="${c.currency + #numbers.formatDecimal(stats.bestBid,1,2) + ' × ' + #numbers.formatInteger(stats.bidQty,1,'COMMA')}">₹1295 × 1,200</span></div>
+                    <div class="stat"><span class="k">Best Ask</span><span class="v neg" th:text="${c.currency + #numbers.formatDecimal(stats.bestAsk,1,2) + ' × ' + #numbers.formatInteger(stats.askQty,1,'COMMA')}">₹1297 × 900</span></div>
+                </div>
+            </div>
+
+            <p class="illus" th:if="${stats.fundamentalsReal}">Price, ranges, volume, moving averages <b>and fundamentals</b> (P/E, P/B, EPS, book value, market cap, dividend, ROE, debt/equity, growth, margin) are <b>real</b> — sourced live from Yahoo Finance. Only sector P/E, face value, delivery % and order-book depth remain illustrative: NSE/BSE block server-side access, so no free real-time feed exists for these.</p>
+            <p class="illus" th:unless="${stats.fundamentalsReal}">Price, ranges, volume and moving averages are real (Yahoo/NSE). Live fundamentals were unavailable for this symbol just now, so valuation/quality figures shown are illustrative; sector P/E, face value, delivery % and order-book depth have no free real-time feed.</p>
+        </div>
+
+        <!-- DalalAI Verdict — the decision engine (premium, logged-in only) -->
+        <div class="card verdict section-gap" th:if="${loggedIn and decision != null and decision.hasData}">
+            <div class="verdict-head">
+                <div>
+                    <div class="v-label">DalalAI Verdict</div>
+                    <div class="v-badge" th:classappend="${decision.verdictClass}" th:text="${decision.verdict}">BUY</div>
+                </div>
+                <div class="v-conf">
+                    <div class="v-conf-num" th:text="${decision.confidence} + '%'">72%</div>
+                    <div class="v-conf-lbl">confidence</div>
+                </div>
+            </div>
+            <p class="v-take" th:text="${decision.takeaway}">DalalAI leans …</p>
+            <div class="factors">
+                <div class="factor" th:each="fct : ${decision.factors}" th:classappend="${fct.cssClass()}">
+                    <span class="f-ic" th:text="${fct.icon()}">▲</span>
+                    <span class="f-label" th:text="${fct.label}">Trend</span>
+                    <span class="f-detail" th:text="${fct.detail}">detail</span>
+                </div>
+            </div>
+            <div class="inst" th:if="${decision.sectorFlowText != null}">
+                <span class="inst-lbl">FII / DII flow</span>
+                <span th:classappend="${decision.sectorFlowClass}" th:text="${decision.sectorFlowText}">FIIs net buyers …</span>
+            </div>
+            <div class="bulk" th:unless="${decision.bulkDeals.isEmpty()}">
+                <span class="inst-lbl">Recent bulk / block deals <span class="sim">simulated</span></span>
+                <table class="bulk-t">
+                    <tr th:each="b : ${decision.bulkDeals}">
+                        <td th:text="${b.date}">2026-06-12</td>
+                        <td th:text="${b.party}">SBI MF</td>
+                        <td th:classappend="${b.cssClass()}" th:text="${b.action}">BUY</td>
+                        <td th:text="${b.qty}">2.1 lakh sh</td>
+                        <td th:text="'₹' + ${#numbers.formatDecimal(b.price,1,2)}">₹1296</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="card" th:if="${c.analysis != null}">
+            <h2>Latest AI Assessment
+                <span class="badge" th:text="${c.analysis.mock} ? 'Heuristic' : ('AI · ' + c.analysis.model)">AI</span>
+            </h2>
+            <p class="summary" th:text="${c.analysis.summary}">Summary…</p>
+            <p><strong>Recommendation:</strong> <span th:text="${c.analysis.recommendation}">Monitor</span>
+               &nbsp;·&nbsp; <strong>Sentiment:</strong> <span th:text="${c.analysis.sentiment}">NEUTRAL</span></p>
+            <ul class="signals"><li th:each="sig : ${c.analysis.signals}" th:text="${sig}">signal</li></ul>
+        </div>
+
+        <div class="card section-gap" th:if="${c.trendChart != null}">
+            <h2>Price Trend</h2>
+            <div class="chart"><img th:src="${c.trendChart}" alt="price trend"/></div>
+        </div>
+        <div class="card section-gap empty" th:if="${c.trendChart == null}">
+            Trend chart appears after at least two pipeline runs (it needs price history).
+        </div>
+
+        <!-- Candlestick analysis — premium, logged-in only -->
+        <div class="card section-gap" th:if="${loggedIn and candles != null and candles.hasData}">
+            <h2>Candlestick Analysis <span class="badge" th:text="${candles.trend}">Uptrend</span></h2>
+            <div class="chart"><img th:src="${candles.chart}" alt="candlestick chart"/></div>
+            <p class="summary" th:text="${candles.overall}">Overall read…</p>
+            <div th:if="${candles.patterns.isEmpty()}" class="empty">No classic candlestick pattern in the latest sessions.</div>
+            <div class="pat" th:each="p : ${candles.patterns}" th:classappend="${p.cssClass()}">
+                <div class="pat-h">
+                    <span class="pat-name" th:text="${p.name}">Hammer</span>
+                    <span class="pat-bias" th:text="${p.bias}">BULLISH</span>
+                    <span class="pat-date" th:text="${p.date}">12 Jun</span>
+                </div>
+                <div class="pat-x" th:text="${p.explanation}">what it depicts…</div>
+            </div>
+        </div>
+        <div class="card section-gap empty" th:if="${loggedIn and (candles == null or !candles.hasData)}">
+            Not enough price history yet to detect candlestick patterns.
+        </div>
+        <!-- Locked teaser for anonymous users -->
+        <div class="card section-gap locked" th:unless="${loggedIn}">
+            <div class="lock-ic">🔒</div>
+            <div>
+                <h2 style="margin:0 0 4px;">Unlock the DalalAI Verdict for this stock</h2>
+                <p style="margin:0 0 12px;">Sign in for a clear Buy / Accumulate / Hold / Avoid call with reasons — plus candlestick patterns, sector FII/DII flow and recent bulk deals.</p>
+                <a class="cta-link" href="/login">🔑 Sign in to unlock</a>
+            </div>
+        </div>
+
+        <div class="grid section-gap">
+            <div class="card">
+                <h2>Snapshot History</h2>
+                <table>
+                    <tr><th>Time</th><th>Price</th><th>Chg %</th><th>Vol×</th></tr>
+                    <tr th:each="s : ${c.history}">
+                        <td class="muted" th:text="${#strings.replace(#strings.substring(s.collectedAt.toString(),0,16),'T',' ')}">2026-06-14 12:07</td>
+                        <td th:text="${c.currency + #numbers.formatDecimal(s.currentPrice,1,2)}">₹2950</td>
+                        <td th:classappend="${s.changePercent >= 0} ? 'pos' : 'neg'" th:text="${#numbers.formatDecimal(s.changePercent,1,2)} + '%'">1.2%</td>
+                        <td th:text="${#numbers.formatDecimal(s.volumeMultiple,1,1)} + 'x'">1.0x</td>
+                    </tr>
+                </table>
+            </div>
+            <div class="card">
+                <h2>Alert History</h2>
+                <div th:if="${c.alerts.isEmpty()}" class="empty">No alerts for this company.</div>
+                <table th:unless="${c.alerts.isEmpty()}">
+                    <tr><th>Time</th><th>Severity</th><th>Detail</th></tr>
+                    <tr th:each="a : ${c.alerts}">
+                        <td class="muted" th:text="${#strings.replace(#strings.substring(a.createdAt.toString(),0,16),'T',' ')}">2026-06-14 12:07</td>
+                        <td><span class="pill" th:classappend="${a.severity.name().toLowerCase()}" th:text="${a.severity}">HIGH</span></td>
+                        <td th:text="${a.message}">message</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Run History · DalalAI</title>
+    <style>
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:#f1f5f9; color:#0f172a; }
+        header { background:linear-gradient(110deg,#0f172a,#1e3a8a); color:#fff; padding:16px 32px; display:flex; align-items:center; gap:18px; }
+        header a { color:#cbd5e1; text-decoration:none; font-size:13px; } header a:hover { color:#fff; }
+        header h1 { font-size:18px; margin:0; }
+        .wrap { padding:22px 32px; max-width:1100px; margin:0 auto; }
+        .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
+        table { width:100%; border-collapse:collapse; }
+        th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#64748b; padding:8px; border-bottom:2px solid #e2e8f0; }
+        td { padding:10px 8px; border-bottom:1px solid #e2e8f0; font-size:13px; vertical-align:top; }
+        .status { font-weight:700; }
+        .status.COMPLETED { color:#059669; } .status.FAILED { color:#dc2626; } .status.RUNNING { color:#d97706; }
+        .muted { color:#64748b; } .empty { color:#94a3b8; font-style:italic; }
+        .stage { font-size:11px; color:#475569; padding:1px 0; }
+        a.link { color:#2563eb; text-decoration:none; font-weight:600; font-size:12px; }
+        .tag { font-size:10px; background:#f1f5f9; color:#64748b; padding:1px 7px; border-radius:8px; }
+    </style>
+</head>
+<body>
+<header>
+    <a href="/">← Dashboard</a>
+    <h1>Pipeline Run History</h1>
+</header>
+<div class="wrap">
+    <div class="card">
+        <div th:if="${runs.isEmpty()}" class="empty">No pipeline runs yet.</div>
+        <table th:unless="${runs.isEmpty()}">
+            <tr>
+                <th>Started</th><th>Status</th><th>Trigger</th><th>Duration</th>
+                <th>Companies</th><th>Analyses</th><th>Alerts</th><th>Trace</th><th>Report</th>
+            </tr>
+            <tr th:each="run : ${runs}">
+                <td class="muted" th:text="${#strings.replace(#strings.substring(run.startedAt.toString(),0,19),'T',' ')}">2026-06-14 12:07</td>
+                <td><span class="status" th:classappend="${run.status}" th:text="${run.status}">COMPLETED</span></td>
+                <td><span class="tag" th:text="${run.manual} ? 'manual' : 'scheduled'">manual</span></td>
+                <td th:text="${run.finishedAt != null}
+                    ? (${#numbers.formatDecimal(T(java.time.Duration).between(run.startedAt, run.finishedAt).toMillis() / 1000.0, 1, 1)} + 's')
+                    : '—'">3.2s</td>
+                <td th:text="${run.companiesProcessed}">10</td>
+                <td th:text="${run.analysesProduced}">10</td>
+                <td th:text="${run.alertsFired}">3</td>
+                <td><div class="stage" th:each="s : ${run.stageLog}" th:text="'• ' + ${s}">• stage</div>
+                    <div class="stage" th:if="${run.error != null}" style="color:#dc2626" th:text="'⚠ ' + ${run.error}">err</div></td>
+                <td><a class="link" th:if="${run.reportId != null}" th:href="@{'/api/reports/' + ${run.reportId} + '/pdf'}" target="_blank">PDF</a></td>
+            </tr>
+        </table>
+    </div>
+</div>
+</body>
+</html>

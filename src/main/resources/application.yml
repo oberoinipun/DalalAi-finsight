@@ -1,0 +1,170 @@
+spring:
+  application:
+    name: finsight
+
+  # Load .env if present (does not fail if missing).
+  config:
+    import: "optional:file:.env[.properties]"
+
+  # Google login is OPT-IN. To enable, add these to .env (do NOT leave them blank here —
+  # an empty client-id fails startup), then the app auto-wires "Continue with Google":
+  #   spring.security.oauth2.client.registration.google.client-id=...apps.googleusercontent.com
+  #   spring.security.oauth2.client.registration.google.client-secret=...
+  # (the well-known "google" provider supplies endpoints + openid/profile/email scopes).
+
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/finsight}
+      auto-index-creation: true
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+  # AI providers (Spring AI). The Risk Analyzer auto-selects one (see finsight.analyzer.provider);
+  # falls back to the heuristic analyzer when no key is configured.
+  ai:
+    # Anthropic Claude — used when ANTHROPIC_API_KEY is set.
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat:
+        options:
+          model: ${ANTHROPIC_MODEL:claude-sonnet-4-6}
+          temperature: 0.2
+          max-tokens: 2048
+    # Groq (free, OpenAI-compatible) — used when GROQ_API_KEY is set.
+    openai:
+      api-key: ${GROQ_API_KEY:}
+      base-url: ${GROQ_BASE_URL:https://api.groq.com/openai}
+      chat:
+        options:
+          model: ${GROQ_MODEL:llama-3.3-70b-versatile}
+          temperature: 0.2
+          max-tokens: 1024
+      # Disable the OpenAI embedding auto-config (Groq has no embeddings endpoint).
+      embedding:
+        enabled: false
+
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+  thymeleaf:
+    cache: false
+
+  # Kafka event bus — only connects when finsight.kafka.enabled=true (broker required).
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: finsight
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Fail fast so an unhealthy/absent broker never stalls the pipeline.
+      properties:
+        max.block.ms: 2000
+        request.timeout.ms: 3000
+        delivery.timeout.ms: 5000
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# ── DalalAI application settings ──────────────────────────────────────
+finsight:
+  market:
+    region: ${MARKET_REGION:NSE · India}
+    currency-symbol: ${CURRENCY_SYMBOL:₹}
+    index-name: ${INDEX_NAME:NIFTY 50}
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+  gateway:
+    rate-limit-per-minute: ${API_RATE_LIMIT:120}
+  collector:
+    # Market data source: yahoo (real NSE data, no key) | finnhub | simulator
+    provider: ${MARKET_PROVIDER:yahoo}
+    finnhub-api-key: ${FINNHUB_API_KEY:}
+    finnhub-base-url: https://finnhub.io/api/v1
+    quote-cache-ttl-seconds: 300            # Redis 5-min TTL on live quotes
+    rate-limit-per-minute: 50               # protect the free-tier API
+    # The NSE (India) watchlist the platform autonomously monitors.
+    watchlist:
+      - { symbol: RELIANCE,   name: "Reliance Industries Ltd.",      sector: "Energy" }
+      - { symbol: TCS,        name: "Tata Consultancy Services Ltd.", sector: "IT" }
+      - { symbol: INFY,       name: "Infosys Ltd.",                   sector: "IT" }
+      - { symbol: HDFCBANK,   name: "HDFC Bank Ltd.",                 sector: "Banking" }
+      - { symbol: ICICIBANK,  name: "ICICI Bank Ltd.",               sector: "Banking" }
+      - { symbol: SBIN,       name: "State Bank of India",            sector: "Banking" }
+      - { symbol: BHARTIARTL, name: "Bharti Airtel Ltd.",            sector: "Telecom" }
+      - { symbol: ITC,        name: "ITC Ltd.",                       sector: "FMCG" }
+      - { symbol: LT,         name: "Larsen & Toubro Ltd.",          sector: "Infrastructure" }
+      - { symbol: HINDUNILVR, name: "Hindustan Unilever Ltd.",       sector: "FMCG" }
+  analyzer:
+    # Which AI backend to use: auto | groq | claude | heuristic.
+    # 'auto' picks Groq if GROQ_API_KEY is set, else Claude if ANTHROPIC_API_KEY is set,
+    # else the deterministic heuristic.
+    provider: ${ANALYZER_PROVIDER:auto}
+    # When true (or when no API key), fall back to the heuristic analyzer so the
+    # full pipeline always runs end-to-end without any AI credits.
+    mock-when-no-key: true
+  alerts:
+    slack-webhook-url: ${SLACK_WEBHOOK_URL:}
+    email-to: ${ALERT_EMAIL_TO:}
+    # Thresholds that trigger alerts.
+    price-change-percent: 5.0               # |daily move| >= 5%
+    risk-score-threshold: 70                # AI risk score (0-100) >= 70
+    volume-spike-multiple: 2.0              # volume >= 2x average
+  reports:
+    output-dir: ${REPORTS_DIR:generated-reports}
+  pipeline:
+    # Cron for the autonomous daily run (default 08:00 every weekday).
+    schedule-cron: ${PIPELINE_CRON:0 0 8 * * MON-FRI}
+    run-on-startup: ${PIPELINE_RUN_ON_STARTUP:false}
+  seed:
+    # On startup, backfill this many daily snapshots per symbol if history is sparse,
+    # so trend charts and risk metrics are meaningful immediately.
+    history-days: ${SEED_HISTORY_DAYS:90}
+  risk:
+    risk-free-rate: 0.065        # annual, ~India 10Y
+    trading-days: 252
+    var-confidence: 0.95
+    sector-concentration-warn: 40.0   # % of portfolio in one sector
+    correlation-warn: 0.7             # avg pairwise correlation
+  portfolio:
+    name: "Model Portfolio"
+    holdings:
+      - { symbol: RELIANCE, quantity: 50,  avgCost: 2700 }
+      - { symbol: TCS,      quantity: 20,  avgCost: 3600 }
+      - { symbol: INFY,     quantity: 40,  avgCost: 1500 }
+      - { symbol: HDFCBANK, quantity: 60,  avgCost: 1550 }
+      - { symbol: ITC,      quantity: 100, avgCost: 440 }
+
+# Resilience4j: retry the data collector on transient API failures.
+resilience4j:
+  retry:
+    instances:
+      marketData:
+        max-attempts: 3
+        wait-duration: 2s
+        retry-exceptions:
+          - org.springframework.web.client.RestClientException
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info, metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.finsight: DEBUG

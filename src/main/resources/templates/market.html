@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Market Intelligence · DalalAI</title>
+    <style>
+        * { box-sizing:border-box; }
+        body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:#f1f5f9; color:#0f172a; }
+        header { background:linear-gradient(110deg,#0f172a,#1e3a8a); color:#fff; padding:16px 32px; display:flex; align-items:center; justify-content:space-between; }
+        header a { color:#cbd5e1; text-decoration:none; font-size:13px; margin-right:16px; } header a:hover { color:#fff; }
+        header h1 { font-size:18px; margin:0; display:inline; }
+        .chip { background:rgba(255,255,255,.12); padding:6px 12px; border-radius:20px; font-size:12px; }
+        .wrap { padding:22px 32px; max-width:1150px; margin:0 auto; }
+        .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:18px; box-shadow:0 1px 3px rgba(15,23,42,.04); }
+        .section-gap { margin-top:16px; }
+        .signal { padding:16px 18px; border-radius:12px; font-size:15px; font-weight:700; display:flex; align-items:center; gap:12px; }
+        .signal.inflow { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+        .signal.outflow { background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; }
+        .signal.neutral { background:#f1f5f9; color:#475569; border:1px solid #e2e8f0; }
+        .signal .badge { font-size:24px; }
+        .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin:16px 0; }
+        .kpi .num { font-size:23px; font-weight:800; } .kpi .lbl { color:#64748b; font-size:11px; text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
+        .kpi .hint { color:#94a3b8; font-size:11px; margin-top:3px; }
+        .pos { color:#059669; font-weight:700; } .neg { color:#dc2626; font-weight:700; }
+        h2 { font-size:15px; margin:0 0 12px 0; }
+        .chart img { max-width:100%; }
+        table { width:100%; border-collapse:collapse; } th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#64748b; padding:8px; border-bottom:2px solid #e2e8f0; }
+        td { padding:9px 8px; border-bottom:1px solid #e2e8f0; font-size:13px; }
+        .num-col { text-align:right; }
+        .sectors { display:flex; flex-wrap:wrap; gap:10px; }
+        .sector-pill { border-radius:10px; padding:10px 14px; font-size:13px; min-width:150px; }
+        .sector-pill.inflow { background:#dcfce7; color:#166534; } .sector-pill.outflow { background:#fee2e2; color:#991b1b; }
+        .sector-pill .s { font-weight:800; } .sector-pill .d { font-size:11px; }
+        .empty { color:#94a3b8; font-style:italic; font-size:13px; }
+        .disclaimer { margin-top:20px; padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:8px; color:#64748b; font-size:11.5px; line-height:1.5; }
+        .src { color:#64748b; font-size:12px; }
+    </style>
+</head>
+<body>
+<header>
+    <div><a href="/">← Dashboard</a><h1>Market Intelligence</h1></div>
+    <span class="chip" th:text="${intel.source}">Simulated feed</span>
+</header>
+<div class="wrap">
+
+    <!-- Smart money signal -->
+    <div class="signal" th:classappend="${intel.signal.cssClass()}">
+        <span class="badge" th:text="${intel.signal.strong} ? '🟢' : '•'">🟢</span>
+        <span th:text="${intel.signal.message}">Smart money inflow…</span>
+    </div>
+
+    <div class="kpis">
+        <div class="card kpi">
+            <div class="num" th:classappend="${intel.fiiLatestCr >= 0} ? 'pos' : 'neg'"
+                 th:text="'₹' + ${#numbers.formatDecimal(intel.fiiLatestCr,1,0,'COMMA')} + ' cr'">₹2,400 cr</div>
+            <div class="lbl">FII Net (latest)</div>
+        </div>
+        <div class="card kpi">
+            <div class="num" th:classappend="${intel.diiLatestCr >= 0} ? 'pos' : 'neg'"
+                 th:text="'₹' + ${#numbers.formatDecimal(intel.diiLatestCr,1,0,'COMMA')} + ' cr'">₹1,100 cr</div>
+            <div class="lbl">DII Net (latest)</div>
+        </div>
+        <div class="card kpi">
+            <div class="num" th:text="${#numbers.formatDecimal(intel.context.indiaVix,1,2)}">14.2</div>
+            <div class="lbl">India VIX</div>
+            <div class="hint" th:text="${intel.context.vixLabel}">Normal</div>
+        </div>
+        <div class="card kpi">
+            <div class="num" th:text="${#numbers.formatDecimal(intel.context.pcr,1,2)}">1.05</div>
+            <div class="lbl">Nifty PCR</div>
+            <div class="hint" th:text="${intel.context.pcrLabel}">Neutral</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>FII vs DII Net Flow <span class="src">— last 30 sessions</span></h2>
+        <div class="chart"><img th:src="${intel.flowChart}" alt="FII/DII flow"/></div>
+    </div>
+
+    <div class="card section-gap">
+        <h2>Sector Smart-Money Signals <span class="src">— FII net buying/selling ≥ 5 consecutive sessions</span></h2>
+        <div th:if="${intel.sectorSignals.isEmpty()}" class="empty">No sustained sector signals right now.</div>
+        <div class="sectors">
+            <div class="sector-pill" th:each="s : ${intel.sectorSignals}" th:classappend="${s.cssClass()}">
+                <div class="s" th:text="${s.sector}">IT</div>
+                <div class="d" th:text="${s.direction} + ' · ' + ${s.streakDays} + ' sessions · ₹' + ${#numbers.formatDecimal(s.latestNetCr,1,0,'COMMA')} + ' cr'">BUYING · 6 sessions</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card section-gap">
+        <h2>F&amp;O &amp; Global Cues <span class="src">— pre-market read: <span th:text="${intel.context.preMarket}">Flat</span></span></h2>
+        <table>
+            <tr><th>Indicator</th><th class="num-col">Value</th><th class="num-col">Change</th></tr>
+            <tr>
+                <td>Total OI (Nifty)</td>
+                <td class="num-col" th:text="${intel.context.totalOiLakh} + ' lakh contracts'">120 lakh</td>
+                <td class="num-col">—</td>
+            </tr>
+            <tr>
+                <td>Max Pain</td>
+                <td class="num-col" th:text="${#numbers.formatDecimal(intel.context.maxPain,1,0,'COMMA')}">24,000</td>
+                <td class="num-col">—</td>
+            </tr>
+            <tr th:each="c : ${intel.context.cues}">
+                <td th:text="${c.name}">GIFT Nifty</td>
+                <td class="num-col" th:text="${#numbers.formatDecimal(c.value,1,2,'COMMA')}">23,950</td>
+                <td class="num-col" th:classappend="${c.cssClass()}"
+                    th:text="(${c.changePct >= 0} ? '+' : '') + ${#numbers.formatDecimal(c.changePct,1,2)} + '%'">+0.4%</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="disclaimer">DISCLAIMER: DalalAI is a research and educational tool. FII/DII flows, F&amp;O (OI/PCR),
+        India VIX and global cues shown here are <strong>simulated</strong> for demonstration (no free live feed exists)
+        and are NOT investment advice. Consult a SEBI-registered investment adviser before investing.</div>
+</div>
+</body>
+</html>

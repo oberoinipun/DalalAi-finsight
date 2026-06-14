@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>DalalAI · Autonomous Financial Intelligence</title>
+    <style>
+        :root { --bg:#0f172a; --panel:#fff; --muted:#64748b; --line:#e2e8f0; --blue:#2563eb; --ink:#0f172a; }
+        * { box-sizing: border-box; }
+        body { margin:0; font-family:'Segoe UI', system-ui, -apple-system, sans-serif; background:#f1f5f9; color:var(--ink); }
+        .topbar { position:sticky; top:0; z-index:40; box-shadow:0 4px 16px rgba(15,23,42,.10); }
+        .bar-inner { background:linear-gradient(110deg,#0f172a,#1e3a8a); color:#fff; padding:13px 28px;
+                     display:flex; align-items:center; justify-content:space-between; gap:16px; }
+        .bar-right { display:flex; align-items:center; gap:10px; flex:none; }
+        /* nav tabs */
+        .tabs { background:#fff; border-bottom:1px solid var(--line); padding:0 20px; display:flex; gap:2px; overflow-x:auto; }
+        .tabs::-webkit-scrollbar { height:0; }
+        .tab { padding:13px 16px; font-size:13.5px; font-weight:600; color:var(--muted); text-decoration:none;
+               border-bottom:2.5px solid transparent; white-space:nowrap; transition:color .15s, border-color .15s, background .15s; }
+        .tab:hover { color:var(--ink); background:#f8fafc; }
+        .tab.active { color:var(--blue); border-bottom-color:var(--blue); }
+        .brand { display:flex; align-items:center; gap:12px; flex:none; }
+        .brand .logo { width:38px; height:38px; border-radius:9px; background:var(--blue); display:flex;
+                       align-items:center; justify-content:center; font-weight:800; font-size:18px; }
+        .brand h1 { font-size:18px; margin:0; letter-spacing:.5px; }
+        .brand small { color:#94a3b8; font-size:11px; letter-spacing:2px; text-transform:uppercase; }
+        .top-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; flex:1 1 auto; justify-content:flex-end; }
+        .chip { background:rgba(255,255,255,.12); padding:6px 12px; border-radius:20px; font-size:12px; white-space:nowrap; }
+        .live-chip { background:rgba(16,185,129,.20); color:#6ee7b7; font-weight:600; }
+        .btn { background:var(--blue); color:#fff; border:none; padding:10px 18px; border-radius:8px;
+               font-weight:600; cursor:pointer; font-size:13px; text-decoration:none; display:inline-block; }
+        .btn:hover { background:#1d4ed8; } .btn.ghost { background:rgba(255,255,255,.1); }
+        .cta { background:linear-gradient(135deg,#10b981,#2563eb); color:#fff; border:none; padding:10px 18px; border-radius:8px;
+               font-weight:700; font-size:13px; text-decoration:none; display:inline-flex; align-items:center; gap:7px;
+               box-shadow:0 4px 16px rgba(16,185,129,.35); transition:transform .1s, filter .1s; }
+        .cta:hover { filter:brightness(1.06); transform:translateY(-1px); }
+        .signin { color:#cbd5e1; font-size:13px; text-decoration:none; } .signin:hover { color:#fff; }
+        /* avatar + dropdown */
+        .avatar-wrap { position:relative; flex:none; }
+        .avatar { width:40px; height:40px; border-radius:50%; background:linear-gradient(135deg,#10b981,#2563eb); color:#fff;
+                  display:flex; align-items:center; justify-content:center; font-weight:800; font-size:16px; cursor:pointer;
+                  border:2px solid rgba(255,255,255,.35); transition:transform .12s, box-shadow .12s; user-select:none; }
+        .avatar:hover { transform:scale(1.06); box-shadow:0 0 0 4px rgba(37,99,235,.35); }
+        .avatar.anon { background:rgba(255,255,255,.16); font-size:18px; }
+        .menu { position:absolute; right:0; top:50px; background:#fff; color:#0f172a; border-radius:12px; min-width:210px;
+                box-shadow:0 16px 36px rgba(15,23,42,.28); overflow:hidden; display:none; z-index:60; }
+        .menu.open { display:block; animation:pop .13s ease-out; }
+        @keyframes pop { from{opacity:0; transform:translateY(-8px);} to{opacity:1; transform:translateY(0);} }
+        .menu .who { padding:13px 15px; border-bottom:1px solid #eef2f7; }
+        .menu .who .nm { font-weight:700; font-size:13px; } .menu .who .em { color:#64748b; font-size:11px; word-break:break-all; }
+        .menu a, .menu button { display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:11px 15px; border:none;
+                background:none; font:inherit; font-size:13px; color:#0f172a; cursor:pointer; text-decoration:none; }
+        .menu a:hover, .menu button:hover { background:#f1f5f9; } .menu .danger { color:#dc2626; }
+        .menu form { margin:0; }
+        /* interactivity */
+        .card { transition:transform .15s ease, box-shadow .15s ease; }
+        .card:hover { transform:translateY(-2px); box-shadow:0 10px 26px rgba(15,23,42,.10); }
+        .wrap { animation:fadeUp .35s ease both; }
+        @keyframes fadeUp { from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);} }
+        .wrap { padding:22px 32px; max-width:1300px; margin:0 auto; }
+        .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:18px; }
+        .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px;
+                box-shadow:0 1px 3px rgba(15,23,42,.04); }
+        .kpi-card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px 20px;
+                    display:flex; align-items:center; gap:14px; position:relative; overflow:hidden;
+                    box-shadow:0 1px 3px rgba(15,23,42,.04); transition:transform .15s ease, box-shadow .15s ease; }
+        .kpi-card::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; background:var(--accent,#2563eb); }
+        .kpi-card:hover { transform:translateY(-3px); box-shadow:0 14px 30px rgba(15,23,42,.13); }
+        .kpi-ic { width:48px; height:48px; border-radius:13px; display:flex; align-items:center; justify-content:center;
+                  font-size:23px; background:#f8fafc; border:1px solid var(--line); flex:none; }
+        .kpi-card .num { font-size:28px; font-weight:800; line-height:1.05; }
+        .kpi-card .lbl { color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:1px; margin-top:5px; }
+        .grid { display:grid; grid-template-columns:2fr 1fr; gap:16px; }
+        h2 { font-size:15px; margin:0 0 14px 0; }
+        table { width:100%; border-collapse:collapse; }
+        th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted);
+             padding:8px; border-bottom:2px solid var(--line); }
+        td { padding:10px 8px; border-bottom:1px solid var(--line); font-size:13px; }
+        tr.clickable { cursor:pointer; } tr.clickable:hover td { background:#eff6ff; }
+        .sym { font-weight:700; } .name { color:var(--muted); font-size:11px; }
+        .pos { color:#059669; font-weight:600; } .neg { color:#dc2626; font-weight:600; }
+        .pill { display:inline-block; padding:3px 10px; border-radius:20px; font-size:11px; font-weight:700; }
+        .pill.low { background:#dcfce7; color:#166534; } .pill.medium { background:#fef9c3; color:#854d0e; }
+        .pill.high { background:#ffedd5; color:#9a3412; } .pill.critical { background:#fee2e2; color:#991b1b; }
+        .pill.muted { background:#f1f5f9; color:#94a3b8; }
+        .vbadge { display:inline-block; padding:3px 9px; border-radius:8px; font-size:10.5px; font-weight:800; letter-spacing:.3px; }
+        .vbadge.buy { background:#dcfce7; color:#166534; } .vbadge.accumulate { background:#d1fae5; color:#15803d; }
+        .vbadge.hold { background:#fef9c3; color:#854d0e; } .vbadge.avoid { background:#fee2e2; color:#991b1b; } .vbadge.neu { background:#f1f5f9; color:#64748b; }
+        .lockmini { text-decoration:none; font-size:14px; }
+        .status { font-weight:700; }
+        .status.COMPLETED { color:#059669; } .status.FAILED { color:#dc2626; } .status.RUNNING { color:#d97706; }
+        .alert-item { padding:10px 0; border-bottom:1px solid var(--line); } .alert-item:last-child { border-bottom:none; }
+        .alert-item .msg { font-size:13px; margin-top:3px; }
+        .muted { color:var(--muted); } .stage-log { font-size:12px; color:#334155; padding:3px 0; }
+        .list-row { display:flex; justify-content:space-between; align-items:center; padding:9px 0;
+                    border-bottom:1px solid var(--line); font-size:13px; } .list-row:last-child { border-bottom:none; }
+        .section-gap { margin-top:16px; } .empty { color:var(--muted); font-style:italic; font-size:13px; }
+        a.link { color:var(--blue); text-decoration:none; font-weight:600; font-size:12px; }
+        footer { text-align:center; color:var(--muted); font-size:12px; padding:24px; }
+        /* distribution bars */
+        .dist { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:12px; }
+        .dist .lbl { width:74px; color:var(--muted); }
+        .dist .bar { flex:1; height:10px; background:#f1f5f9; border-radius:6px; overflow:hidden; }
+        .dist .bar span { display:block; height:100%; border-radius:6px; }
+        .dist .cnt { width:24px; text-align:right; font-weight:700; }
+        /* live progress */
+        #live { display:none; }
+        .prog { height:8px; background:#e2e8f0; border-radius:6px; overflow:hidden; margin-bottom:12px; }
+        .prog span { display:block; height:100%; width:0; background:linear-gradient(90deg,#2563eb,#10b981); transition:width .4s; }
+        .agents { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:12px; }
+        .agent { text-align:center; padding:10px 6px; border:1px solid var(--line); border-radius:8px; font-size:12px; color:var(--muted); }
+        .agent.active { border-color:var(--blue); background:#eff6ff; color:var(--blue); font-weight:700; }
+        .agent.done { border-color:#10b981; background:#ecfdf5; color:#059669; }
+        .feed { max-height:190px; overflow-y:auto; font-family:ui-monospace,Menlo,monospace; font-size:12px;
+                background:#0f172a; color:#cbd5e1; border-radius:8px; padding:10px 12px; }
+        .feed div { padding:1px 0; } .feed .a { color:#fca5a5; } .feed .ok { color:#6ee7b7; }
+        .feed .sym { color:#93c5fd; }
+        /* search + manage watchlist */
+        .search-wrap { position:relative; max-width:520px; }
+        #stockSearch { width:100%; padding:10px 14px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+        #stockSearch:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+        .results { position:absolute; z-index:20; left:0; right:0; background:#fff; border:1px solid var(--line);
+                   border-radius:8px; margin-top:4px; box-shadow:0 8px 24px rgba(15,23,42,.12); max-height:300px; overflow-y:auto; }
+        .results:empty { display:none; }
+        .result-item { display:flex; justify-content:space-between; align-items:center; padding:9px 12px; border-bottom:1px solid #f1f5f9; font-size:13px; }
+        .result-item:last-child { border-bottom:none; } .result-item:hover { background:#f8fafc; }
+        .result-item .meta { color:var(--muted); font-size:11px; }
+        .add-btn { background:#dcfce7; color:#166534; border:none; padding:4px 10px; border-radius:6px; font-weight:700; cursor:pointer; font-size:12px; }
+        .add-btn[disabled] { background:#f1f5f9; color:#94a3b8; cursor:default; }
+        .chips { margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; }
+        .chip2 { background:#eff6ff; color:#1e40af; border-radius:16px; padding:4px 6px 4px 12px; font-size:12px; font-weight:600; display:flex; align-items:center; gap:6px; }
+        .chip2 a { color:#93a3b8; text-decoration:none; font-weight:800; cursor:pointer; padding:0 4px; } .chip2 a:hover { color:#dc2626; }
+        /* live ticker */
+        .ticker { background:#0b1220; color:#e2e8f0; padding:8px 16px; display:flex; align-items:center; gap:14px; overflow-x:auto; white-space:nowrap; }
+        .ticker .live { color:#34d399; font-size:11px; font-weight:700; display:flex; align-items:center; gap:5px; }
+        .ticker .live .dot { width:8px; height:8px; border-radius:50%; background:#34d399; animation:pulse 1.4s infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:.3;} }
+        .tk { font-size:13px; } .tk .s { font-weight:700; color:#cbd5e1; } .tk .p { color:#fff; }
+        .tk .up { color:#34d399; } .tk .dn { color:#f87171; }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <!-- Tier 1: brand + status + actions -->
+    <div class="bar-inner">
+        <div class="brand">
+            <div class="logo">D</div>
+            <div><small>Autonomous Financial Intelligence</small><h1>DalalAI</h1></div>
+        </div>
+        <div class="bar-right">
+            <span class="chip" th:text="${data.region}">NSE · India</span>
+            <span class="chip" th:text="${data.indexName}">NIFTY 50</span>
+            <span class="chip live-chip" th:text="${data.mode}">Live · Yahoo</span>
+            <button class="btn" id="runBtn" onclick="runPipeline()">▶ Run Pipeline</button>
+            <a th:if="${username == null}" class="cta" href="/login">📈 Start Analysing</a>
+            <div class="avatar-wrap" th:if="${username != null}">
+                <div class="avatar" id="avatarBtn"
+                     th:text="${#strings.toUpperCase(#strings.substring(username,0,1))}">D</div>
+                <div class="menu" id="avatarMenu">
+                    <div class="who">
+                        <div class="nm">Signed in</div>
+                        <div class="em" th:text="${username}">user@example.com</div>
+                    </div>
+                    <a href="/market">📊 Market Intel</a>
+                    <a href="/picks">📈 AI Picks</a>
+                    <a href="/portfolio">💼 Portfolio &amp; Risk</a>
+                    <form method="post" action="/logout">
+                        <button type="submit" class="danger">↩ Logout</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Tier 2: navigation tabs -->
+    <nav class="tabs">
+        <a class="tab active" href="/">Dashboard</a>
+        <a class="tab" href="/market" th:text="${username != null} ? 'Market Intel' : '🔒 Market Intel'">Market Intel</a>
+        <a class="tab" href="/picks" th:text="${username != null} ? 'AI Picks' : '🔒 AI Picks'">AI Picks</a>
+        <a class="tab" href="/portfolio" th:text="${username != null} ? 'Portfolio &amp; Risk' : '🔒 Portfolio &amp; Risk'">Portfolio &amp; Risk</a>
+        <a class="tab" href="/runs">Run History</a>
+        <a class="tab" href="/audit">Compliance</a>
+        <a class="tab" href="/swagger-ui.html">API Docs</a>
+    </nav>
+</header>
+
+<!-- Live price ticker (WebSocket) -->
+<div class="ticker" id="ticker">
+    <span class="live"><span class="dot"></span>LIVE</span>
+    <span class="muted" style="color:#64748b; font-size:12px;">connecting…</span>
+</div>
+
+<div class="wrap">
+    <!-- Live progress (shown while a run is in flight) -->
+    <div class="card" id="live">
+        <h2>Live Pipeline Activity</h2>
+        <div class="prog"><span id="progBar"></span></div>
+        <div class="agents">
+            <div class="agent" data-stage="Data Collector">1 · Data Collector</div>
+            <div class="agent" data-stage="Risk Analyzer">2 · Risk Analyzer</div>
+            <div class="agent" data-stage="Alert Agent">3 · Alert Agent</div>
+            <div class="agent" data-stage="Report Generator">4 · Report Generator</div>
+        </div>
+        <div class="feed" id="feed"></div>
+    </div>
+
+    <!-- KPI cards -->
+    <div class="kpis">
+        <div class="kpi-card" style="--accent:#2563eb">
+            <div class="kpi-ic">🏢</div>
+            <div><div class="num" th:text="${data.companyCount}">10</div><div class="lbl">Companies Tracked</div></div>
+        </div>
+        <div class="kpi-card" style="--accent:#f59e0b">
+            <div class="kpi-ic">📊</div>
+            <div><div class="num" th:text="${data.avgRisk}">0</div><div class="lbl">Avg Risk Score</div></div>
+        </div>
+        <div class="kpi-card" style="--accent:#ef4444">
+            <div class="kpi-ic">⚠️</div>
+            <div><div class="num" th:text="${data.totalAlerts}">0</div><div class="lbl">Alerts Logged</div></div>
+        </div>
+        <div class="kpi-card" style="--accent:#10b981">
+            <div class="kpi-ic">✅</div>
+            <div>
+                <div class="num status" th:classappend="${data.lastRun != null} ? ${data.lastRun.status} : ''"
+                     th:text="${data.lastRun != null} ? ${data.lastRun.status} : 'NONE'">—</div>
+                <div class="lbl">Last Run</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manage watchlist (search + add/remove) -->
+    <div class="card" style="margin-bottom:16px;">
+        <h2>Manage Watchlist <span class="muted" style="font-weight:400">— search the NSE catalog to add or remove stocks</span></h2>
+        <div class="search-wrap">
+            <input id="stockSearch" placeholder="Search stocks — e.g. WIPRO, Maruti, bank, pharma…" autocomplete="off"/>
+            <div class="results" id="searchResults"></div>
+        </div>
+        <div class="chips" id="watchChips">
+            <span class="chip2" th:each="r : ${data.rows}">
+                <span th:text="${r.symbol}">SYM</span>
+                <a th:attr="data-sym=${r.symbol}" class="remove-chip" title="Remove">×</a>
+            </span>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Watchlist · Risk Ranked <span class="muted" style="font-weight:400">(click a row for detail)</span></h2>
+            <table>
+                <thead>
+                <tr><th>Symbol</th><th>Verdict</th><th>Price</th><th>Chg %</th><th>Vol</th><th>Risk</th><th>Sentiment</th><th>Analyst View</th></tr>
+                </thead>
+                <tbody>
+                <tr class="clickable" th:each="r : ${data.rows}" th:attr="data-href=@{'/company/' + ${r.symbol}}">
+                    <td><div class="sym" th:text="${r.symbol}">RELIANCE</div><div class="name" th:text="${r.name}">Reliance</div></td>
+                    <td>
+                        <span th:if="${verdicts != null}" class="vbadge" th:with="v=${verdicts.get(r.symbol)}"
+                              th:classappend="${v != null} ? ${v.verdictClass()} : 'neu'"
+                              th:text="${v != null} ? ${v.verdict} : '—'">BUY</span>
+                        <a th:if="${verdicts == null}" class="lockmini" href="/login" title="Sign in for the DalalAI verdict">🔒</a>
+                    </td>
+                    <td th:attr="data-price=${r.symbol}" th:text="${r.analyzed} ? ${data.currency + #numbers.formatDecimal(r.price, 1, 2)} : '—'">₹2950</td>
+                    <td><span th:if="${r.analyzed}" th:attr="data-chg=${r.symbol}" th:classappend="${r.changeClass()}"
+                              th:text="${#numbers.formatDecimal(r.changePercent, 1, 2) + '%'}">1.2%</span>
+                        <span th:unless="${r.analyzed}">—</span></td>
+                    <td th:text="${r.analyzed} ? ${#numbers.formatDecimal(r.volumeMultiple, 1, 1) + 'x'} : '—'">1.0x</td>
+                    <td><span th:if="${r.analyzed}" class="pill" th:classappend="${r.riskClass()}"
+                              th:text="${r.riskScore + ' ' + r.riskLevel}">20 LOW</span>
+                        <span th:unless="${r.analyzed}" class="pill muted">n/a</span></td>
+                    <td class="muted" th:text="${r.sentiment}">NEUTRAL</td>
+                    <td class="muted" th:text="${r.recommendation}">Monitor</td>
+                </tr>
+                </tbody>
+            </table>
+
+            <div class="section-gap" style="display:grid; grid-template-columns:1fr 1fr; gap:22px;">
+                <div>
+                    <h2>Risk Distribution</h2>
+                    <div class="dist" th:each="b : ${data.riskDistribution}">
+                        <span class="lbl" th:text="${b.label}">LOW</span>
+                        <span class="bar"><span th:style="'width:' + ${b.percent} + '%; background:' + ${b.color}"></span></span>
+                        <span class="cnt" th:text="${b.count}">0</span>
+                    </div>
+                </div>
+                <div>
+                    <h2>Sentiment</h2>
+                    <div class="dist" th:each="b : ${data.sentimentDistribution}">
+                        <span class="lbl" th:text="${b.label}">POSITIVE</span>
+                        <span class="bar"><span th:style="'width:' + ${b.percent} + '%; background:' + ${b.color}"></span></span>
+                        <span class="cnt" th:text="${b.count}">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <div class="card">
+                <h2>Last Pipeline Run</h2>
+                <div th:if="${data.lastRun == null}" class="empty">No runs yet — click “Run Pipeline Now”.</div>
+                <div th:if="${data.lastRun != null}">
+                    <div class="list-row"><span class="muted">Status</span>
+                        <span class="status" th:classappend="${data.lastRun.status}" th:text="${data.lastRun.status}">COMPLETED</span></div>
+                    <div class="list-row"><span class="muted">Companies</span><span th:text="${data.lastRun.companiesProcessed}">10</span></div>
+                    <div class="list-row"><span class="muted">Analyses</span><span th:text="${data.lastRun.analysesProduced}">10</span></div>
+                    <div class="list-row"><span class="muted">Alerts</span><span th:text="${data.lastRun.alertsFired}">3</span></div>
+                    <div class="section-gap"><div class="stage-log" th:each="s : ${data.lastRun.stageLog}" th:text="'• ' + ${s}">• stage</div></div>
+                </div>
+            </div>
+
+            <div class="card section-gap">
+                <h2>Recent Alerts</h2>
+                <div th:if="${data.recentAlerts.isEmpty()}" class="empty">No alerts logged yet.</div>
+                <div class="alert-item" th:each="a : ${data.recentAlerts}">
+                    <span class="pill" th:classappend="${a.severity.name().toLowerCase()}" th:text="${a.severity}">HIGH</span>
+                    <a class="link" th:href="@{'/company/' + ${a.symbol}}" th:text="${a.symbol}">TSLA</a>
+                    <div class="msg" th:text="${a.message}">message</div>
+                </div>
+            </div>
+
+            <div class="card section-gap">
+                <h2>Reports</h2>
+                <div th:if="${data.recentReports.isEmpty()}" class="empty">No reports generated yet.</div>
+                <div class="list-row" th:each="rep : ${data.recentReports}">
+                    <span th:text="${rep.periodLabel}">Daily Brief</span>
+                    <span>
+                        <a class="link" th:href="@{'/api/reports/' + ${rep.id} + '/html'}" target="_blank">HTML</a> &nbsp;
+                        <a class="link" th:href="@{'/api/reports/' + ${rep.id} + '/pdf'}" target="_blank">PDF</a>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <div style="max-width:1000px; margin:0 auto 10px; color:#94a3b8; font-size:11px; line-height:1.5;">
+        DISCLAIMER: DalalAI is a research and educational tool. AI-generated analysis shown here is NOT investment
+        advice. Investments in securities markets are subject to market risks. Consult a SEBI-registered investment
+        adviser before investing.
+    </div>
+    DalalAI · Data Collector → Risk Analyzer → Report Generator → Alert Agent · DalalAI
+</footer>
+
+<script>
+    // ---- Avatar dropdown ----
+    (function () {
+        const btn = document.getElementById('avatarBtn'), menu = document.getElementById('avatarMenu');
+        if (btn && menu) {
+            btn.addEventListener('click', e => { e.stopPropagation(); menu.classList.toggle('open'); });
+            document.addEventListener('click', () => menu.classList.remove('open'));
+            menu.addEventListener('click', e => e.stopPropagation());
+        }
+    })();
+
+    // ---- KPI count-up animation ----
+    document.querySelectorAll('.kpi-card .num').forEach(el => {
+        const raw = el.textContent.trim();
+        const target = parseInt(raw, 10);
+        if (isNaN(target) || target === 0) return;          // skip text KPIs (e.g. status)
+        let cur = 0; const steps = 28, inc = target / steps;
+        el.textContent = '0';
+        const t = setInterval(() => {
+            cur += inc;
+            if (cur >= target) { el.textContent = target; clearInterval(t); }
+            else el.textContent = Math.floor(cur);
+        }, 22);
+    });
+
+    // ---- Clickable watchlist rows ----
+    document.querySelectorAll('tr.clickable').forEach(tr =>
+        tr.addEventListener('click', () => { const h = tr.getAttribute('data-href'); if (h) window.location = h; }));
+
+    // ---- Stock search + add/remove ----
+    const searchInput = document.getElementById('stockSearch'), results = document.getElementById('searchResults');
+    const tracked = new Set(Array.from(document.querySelectorAll('#watchChips .chip2 span')).map(s => s.textContent.trim()));
+    let searchTimer;
+    searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        const q = searchInput.value.trim();
+        if (!q) { results.innerHTML = ''; return; }
+        searchTimer = setTimeout(() => {
+            fetch('/api/stocks/search?q=' + encodeURIComponent(q))
+                .then(r => r.json())
+                .then(list => {
+                    results.innerHTML = '';
+                    list.forEach(e => {
+                        const item = document.createElement('div');
+                        item.className = 'result-item';
+                        const already = tracked.has(e.symbol);
+                        item.innerHTML = '<span><strong>' + e.symbol + '</strong> '
+                            + '<span class="meta">' + e.name + ' · ' + e.sector + '</span></span>';
+                        const btn = document.createElement('button');
+                        btn.className = 'add-btn'; btn.textContent = already ? '✓ Added' : '+ Add';
+                        btn.disabled = already;
+                        btn.onclick = () => addStock(e.symbol, e.name, e.sector, btn);
+                        item.appendChild(btn);
+                        results.appendChild(item);
+                    });
+                });
+        }, 200);
+    });
+    document.addEventListener('click', e => { if (!e.target.closest('.search-wrap')) results.innerHTML = ''; });
+
+    function addStock(sym, name, sector, btn) {
+        btn.disabled = true; btn.textContent = '…';
+        const qs = '?name=' + encodeURIComponent(name || '') + '&sector=' + encodeURIComponent(sector || '');
+        fetch('/api/watchlist/' + encodeURIComponent(sym) + qs, { method:'POST' })
+            .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+            .then(() => window.location.reload())
+            .catch(() => { btn.disabled = false; btn.textContent = '+ Add'; alert('Could not add ' + sym); });
+    }
+    document.querySelectorAll('#watchChips .remove-chip').forEach(a =>
+        a.addEventListener('click', () => {
+            const sym = a.getAttribute('data-sym');
+            fetch('/api/watchlist/' + encodeURIComponent(sym), { method:'DELETE' })
+                .then(() => window.location.reload());
+        }));
+
+    // ---- Live price ticker via WebSocket ----
+    (function connectPrices() {
+        const tickerEl = document.getElementById('ticker');
+        const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+        let ws;
+        try { ws = new WebSocket(proto + '://' + location.host + '/ws/prices'); }
+        catch (e) { return; }
+        ws.onmessage = ev => {
+            const payload = JSON.parse(ev.data);
+            const ticks = payload.ticks || [];
+            const open = payload.marketOpen;
+            // Rebuild the ticker strip
+            let html = open
+                ? '<span class="live"><span class="dot"></span>LIVE · NSE OPEN</span>'
+                : '<span class="live" style="color:#94a3b8"><span class="dot" style="background:#94a3b8;animation:none"></span>NSE CLOSED · last close</span>';
+            ticks.forEach(t => {
+                const cls = t.changePct >= 0 ? 'up' : 'dn';
+                const sign = t.changePct >= 0 ? '+' : '';
+                html += '<span class="tk"><span class="s">' + t.symbol + '</span> '
+                      + '<span class="p">₹' + t.price.toFixed(2) + '</span> '
+                      + '<span class="' + cls + '">' + sign + t.changePct.toFixed(2) + '%</span></span>';
+            });
+            tickerEl.innerHTML = html;
+            // Update the watchlist table cells live
+            ticks.forEach(t => {
+                const pc = document.querySelector('[data-price="' + t.symbol + '"]');
+                if (pc) pc.textContent = '₹' + t.price.toFixed(2);
+                const cc = document.querySelector('[data-chg="' + t.symbol + '"]');
+                if (cc) { cc.textContent = t.changePct.toFixed(2) + '%'; cc.className = t.changePct >= 0 ? 'pos' : 'neg'; }
+            });
+        };
+        ws.onclose = () => setTimeout(connectPrices, 4000); // auto-reconnect
+    })();
+
+    // ---- Live progress via SSE ----
+    const live = document.getElementById('live'), feed = document.getElementById('feed'),
+          bar = document.getElementById('progBar');
+    function agentEl(stage){ return document.querySelector('.agent[data-stage="'+stage+'"]'); }
+    function showLive(){ live.style.display='block'; }
+    function addLine(ev){
+        const d = document.createElement('div');
+        let cls = ev.type==='alert' ? 'a' : (ev.type==='done'?'ok':'');
+        d.className = cls;
+        const sym = ev.symbol ? '<span class="sym">['+ev.symbol+']</span> ' : '';
+        d.innerHTML = sym + (ev.message||'');
+        feed.appendChild(d); feed.scrollTop = feed.scrollHeight;
+    }
+    try {
+        const es = new EventSource('/api/pipeline/stream');
+        es.addEventListener('progress', e => {
+            const ev = JSON.parse(e.data);
+            showLive();
+            addLine(ev);
+            if (ev.percent >= 0) bar.style.width = ev.percent + '%';
+            if (ev.type === 'stage') {
+                document.querySelectorAll('.agent').forEach(a => a.classList.remove('active'));
+                const cur = agentEl(ev.stage);
+                if (cur) { cur.classList.add('active');
+                    // mark earlier agents done
+                    let passed = true;
+                    document.querySelectorAll('.agent').forEach(a => {
+                        if (a === cur) passed = false;
+                        else if (passed) a.classList.add('done');
+                    });
+                }
+            }
+            if (ev.type === 'done') {
+                document.querySelectorAll('.agent').forEach(a => { a.classList.remove('active'); a.classList.add('done'); });
+                bar.style.width = '100%';
+                setTimeout(() => window.location.reload(), 1400);
+            }
+            if (ev.type === 'error') { addLine({message:'Run failed: '+ev.message, type:'alert'}); }
+        });
+    } catch (e) { /* SSE unsupported — dashboard still works */ }
+
+    function runPipeline() {
+        const btn = document.getElementById('runBtn');
+        btn.disabled = true; btn.textContent = '⏳ Running…';
+        feed.innerHTML = ''; bar.style.width = '0'; showLive();
+        document.querySelectorAll('.agent').forEach(a => a.classList.remove('active','done'));
+        fetch('/api/pipeline/run', { method:'POST' })
+            .catch(e => { btn.disabled=false; btn.textContent='▶ Run Pipeline Now'; alert('Run failed'); });
+        // reload is triggered by the 'done' SSE event
+    }
+</script>
+</body>
+</html>
